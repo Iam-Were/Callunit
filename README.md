@@ -1,73 +1,72 @@
-# React + TypeScript + Vite
+# Callunit
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A small live support desk. Customers raise a ticket by talking to a chat assistant; agents pick it up on a dashboard that updates in real time.
 
-Currently, two official plugins are available:
+![React 19](https://img.shields.io/badge/React-19-149eca) ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6) ![Vite](https://img.shields.io/badge/Vite-8-646cff) ![Supabase](https://img.shields.io/badge/Supabase-realtime-3ecf8e) ![Vercel](https://img.shields.io/badge/deploy-Vercel-000)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## How it works
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```mermaid
+flowchart LR
+  C([Customer]) -->|"/"| Chat[Chat assistant<br/>name, phone, email, concern]
+  Chat -->|insert| DB[(Supabase<br/>customers, tickets)]
+  DB -->|realtime channel| Dash[Agent dashboard<br/>/dashboard]
+  Dash -->|status, assignee, notes| DB
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+The chat asks four questions in turn and files the ticket. The dashboard subscribes to the `tickets` table, so a new ticket appears without a refresh.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+## A ticket's life
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```mermaid
+stateDiagram-v2
+  [*] --> open: customer submits
+  open --> in_progress: agent picks it up
+  in_progress --> escalated: assigned to an admin
+  open --> escalated
+  in_progress --> resolved
+  escalated --> resolved
+  open --> erased
+  in_progress --> erased
+  escalated --> erased
+  resolved --> [*]
+  erased --> [*]
 ```
+
+Assigning a ticket to an admin moves it to **escalated** automatically. Agents can add notes at any stage.
+
+## Data
+
+| Table | Holds |
+| --- | --- |
+| `customers` | name, phone, email |
+| `tickets` | concern, status, assignee, timestamps |
+| `agents` | name, email, role (`user` or `admin`) |
+| `ticket_notes` | agent notes against a ticket |
+
+<details>
+<summary><b>Project layout</b></summary>
+
+| Path | What it is |
+| --- | --- |
+| `src/pages/ChatPage.tsx` | The customer chat |
+| `src/pages/DashboardPage.tsx` | The agent dashboard |
+| `src/components/chat/` | Chat window, bubbles, input |
+| `src/components/dashboard/` | Ticket list, detail, notes, sidebar, status badge |
+| `src/hooks/useTickets.ts` | Filtered tickets plus the realtime subscription |
+| `src/hooks/useAgents.ts` | Agents for assignment |
+| `src/lib/supabase.ts` | Client, configured from environment variables |
+
+</details>
+
+## Run it
+
+```bash
+npm install
+# .env.local
+# VITE_SUPABASE_URL=...
+# VITE_SUPABASE_ANON_KEY=...
+npm run dev
+```
+
+`npm run build` type-checks and builds; `npm run lint` runs ESLint. `vercel.json` rewrites every path to the app so `/dashboard` works on refresh.
